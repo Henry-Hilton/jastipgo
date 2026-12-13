@@ -6,10 +6,12 @@ import 'catalog.dart';
 import 'trips.dart';
 import 'commerce.dart';
 
+// Owns the theme and switches between sign-in and authenticated screens.
 class JasTipGo extends StatelessWidget {
   const JasTipGo({super.key, required this.session});
   final Session session;
   @override
+  // Rebuilds when session state changes. Without this listener, login and logout may not update the screen.
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
     builder: (context, _) => MaterialApp(
@@ -75,6 +77,7 @@ class JasTipGo extends StatelessWidget {
   );
 }
 
+// Shows the sign-in or registration form. StatefulWidget preserves inputs while the form rebuilds.
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, required this.session});
   final Session session;
@@ -90,6 +93,7 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _register = false;
   bool _busy = false;
   String? _error;
+  // Validates inputs and calls the chosen auth action. UI validation cannot replace server checks.
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
     setState(() {
@@ -201,6 +205,7 @@ class _AuthScreenState extends State<AuthScreen> {
   );
 }
 
+// Shows role-specific navigation within the same account.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.session});
   final Session session;
@@ -315,6 +320,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+// Loads notifications and lets the current user mark them as read.
 class InboxScreen extends StatelessWidget {
   const InboxScreen({super.key, required this.session});
   final Session session;

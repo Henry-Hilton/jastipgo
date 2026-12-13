@@ -1,7 +1,10 @@
+# Disables directory listing under Apache. Removing it can expose lists of files.
 Options -Indexes
 <IfModule mod_setenvif.c>
+    # Makes the incoming authorization header available to PHP when configured under Apache.
     SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
 </IfModule>
 <FilesMatch "^(config.*\.php|schema\.sql)$">
+    # Prevents clients from downloading the database schema and configuration.
     Require all denied
 </FilesMatch>

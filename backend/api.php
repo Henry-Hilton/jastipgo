@@ -1,14 +1,20 @@
 <?php
 
+// Uses strict scalar typing for calls in this file so invalid types surface reliably.
 declare(strict_types=1);
+// Loads database, validation and authentication helpers before handling requests.
 require_once __DIR__ . '/core.php';
 
+// Declares UTF-8 JSON so Dart can decode the response.
 header('Content-Type: application/json; charset=utf-8');
+// Prevents caching dynamic or authenticated API responses.
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 header('Access-Control-Allow-Origin: *');
+// Allows web clients to send the token and role headers during CORS preflight.
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Role');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
+// Answers browser preflight without dispatching an action.
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit;
 }
@@ -18,13 +24,16 @@ try {
         fail('Gunakan POST.', 405);
     }
     $raw = file_get_contents('php://input');
+    // Caps incoming JSON bytes including base64 overhead. Coordinate changes with upload and server body limits.
     if (strlen($raw) > 8500000) {
         fail('Permintaan terlalu besar.', 413);
     }
+    // Parses JSON as an associative array with a nesting limit and explicit errors.
     $data = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
     if (!is_array($data)) {
         fail('JSON tidak valid.');
     }
+    // Validates the action string used to select the handler. Flutter must send the same name.
     $action = text($data, 'action', 40);
     $result = dispatch($action, $data);
     echo json_encode(['result' => 'success', 'data' => $result], JSON_THROW_ON_ERROR);
@@ -40,8 +49,10 @@ try {
     echo json_encode(['result' => 'error', 'message' => 'Server gagal memproses permintaan. Coba lagi.']);
 }
 
+// Handles public authentication first, then authorizes session-protected actions.
 function dispatch(string $action, array $data): mixed
 {
+    // ||Only registration and login can run without a bearer token.
     if ($action === 'register' || $action === 'login') {
         $email = strtolower(text($data, 'email', 190));
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -52,6 +63,7 @@ function dispatch(string $action, array $data): mixed
             fail('Password harus 1 sampai 72 byte.');
         }
         if ($action === 'register') {
+            // Requires eight characters for new accounts. Match changes in Flutter's registration form.
             if (strlen($password) < 8) {
                 fail('Password minimal 8 karakter.');
             }
@@ -69,20 +81,26 @@ function dispatch(string $action, array $data): mixed
         if (!$user || !password_verify($password, $user['password_hash'])) {
             fail('Email atau password salah.', 401);
         }
+        // Creates an unguessable session token. The database stores its digest and expiry.
         $token = bin2hex(random_bytes(32));
         query('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,DATE_ADD(NOW(),INTERVAL 30 DAY))', [hash('sha256', $token), $user['id']]);
         unset($user['password_hash']);
         return ['user' => $user, 'token' => $token];
     }
 
+    // Rejects expired or missing credentials before any protected action.
     $user = currentUser();
     $uid = (int)$user['id'];
     switch ($action) {
+        // Returns the authenticated user profile.
         case 'me': return $user;
+        // Revokes the current session token.
         case 'logout':
             query('DELETE FROM sessions WHERE token_hash=?', [hash('sha256', substr($_SERVER['HTTP_AUTHORIZATION'], 7))]);
             return [];
+        // Returns category choices sorted by ID.
         case 'categories': return query('SELECT * FROM categories ORDER BY id')->fetchAll();
+        // Searches products and applies buyer filters.
         case 'catalog':
             $where = "t.status IN ('open','live') AND t.return_date>=CURRENT_DATE";
             $params = [];
@@ -102,6 +120,7 @@ function dispatch(string $action, array $data): mixed
                 $params[] = $uid;
             }
             return productRows($where, $params, $uid);
+        // Loads one product by ID along with related details.
         case 'product':
             $products = productRows('p.id=?', [integer($data, 'id')], $uid);
             if (!$products) {
@@ -110,6 +129,7 @@ function dispatch(string $action, array $data): mixed
             $product = $products[0];
             $product['reviews'] = query('SELECT r.*,u.name AS buyer_name FROM reviews r JOIN orders o ON o.id=r.order_id JOIN users u ON u.id=o.buyer_id JOIN order_items oi ON oi.order_id=o.id WHERE oi.product_id=? ORDER BY r.created_at DESC', [$product['id']])->fetchAll();
             return $product;
+        // Toggles this buyer’s favorite link.
         case 'favorite':
             $id = integer($data, 'product_id');
             if (!one('SELECT id FROM products WHERE id=?', [$id])) {
@@ -121,11 +141,13 @@ function dispatch(string $action, array $data): mixed
                 query('DELETE FROM favorites WHERE user_id=? AND product_id=?', [$uid,$id]);
             }
             return [];
+        // Lists trips visible to the current role.
         case 'trips':
             if (!empty($data['mine'])) {
                 return query('SELECT t.*,u.name AS owner_name FROM trips t JOIN users u ON u.id=t.owner_id WHERE t.owner_id=? ORDER BY t.id DESC', [$uid])->fetchAll();
             }
             return query("SELECT t.*,u.name AS owner_name FROM trips t JOIN users u ON u.id=t.owner_id WHERE t.status IN ('open','live') AND t.return_date>=CURRENT_DATE ORDER BY t.departure,t.id DESC")->fetchAll();
+        // Loads trip details, products and permitted history.
         case 'trip':
             $id = integer($data, 'id');
             $trip = one('SELECT t.*,u.name AS owner_name FROM trips t JOIN users u ON u.id=t.owner_id WHERE t.id=?', [$id]);
@@ -139,6 +161,7 @@ function dispatch(string $action, array $data): mixed
                 $trip['summary'] = query("SELECT oi.product_id,oi.name,SUM(oi.quantity) AS quantity,SUM(oi.quantity*oi.price) AS total FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.trip_id=? GROUP BY oi.product_id,oi.name ORDER BY oi.name", [$id])->fetchAll();
             }
             return $trip;
+        // Creates or updates an owned trip from form fields.
         case 'save_trip':
             requireRole('jastiper');
             $name = text($data, 'name');
@@ -165,6 +188,7 @@ function dispatch(string $action, array $data): mixed
                 }
                 return ['id' => $id];
             });
+        // Changes an owned trip to an allowed status.
         case 'trip_status':
             requireRole('jastiper');
             return transaction(function () use ($data, $uid) {
@@ -183,6 +207,7 @@ function dispatch(string $action, array $data): mixed
                 query('UPDATE trips SET status=? WHERE id=?', [$status,$trip['id']]);
                 return [];
             });
+        // Validates and saves inventory, categories and photo.
         case 'save_product':
             requireRole('jastiper');
             return transaction(function () use ($data, $uid) {
@@ -210,6 +235,7 @@ function dispatch(string $action, array $data): mixed
                 productCategories($id, $data['category_ids'] ?? []);
                 return ['id' => $id];
             });
+        // Creates a buyer request on an active trip.
         case 'request':
             requireRole('penitip');
             return transaction(function () use ($data, $uid) {
@@ -224,6 +250,7 @@ function dispatch(string $action, array $data): mixed
                 notify((int)$trip['owner_id'], 'Request baru untuk ' . $trip['name']);
                 return [];
             });
+        // Approves or rejects a buyer request.
         case 'review_request':
             requireRole('jastiper');
             return transaction(function () use ($data, $uid) {
@@ -248,8 +275,10 @@ function dispatch(string $action, array $data): mixed
                 notify((int)$request['buyer_id'], 'Request ' . $request['name'] . ($approve ? ' disetujui. Barang tersedia di katalog.' : ' ditolak.'));
                 return [];
             });
+        // Returns items in the current buyer’s cart.
         case 'cart':
             return query('SELECT c.quantity,p.*,t.name AS trip_name,t.owner_id,t.status AS trip_status,t.return_date FROM cart c JOIN products p ON p.id=c.product_id JOIN trips t ON t.id=p.trip_id WHERE c.user_id=? ORDER BY p.trip_id,p.id', [$uid])->fetchAll();
+        // Updates one cart quantity or removes it when zero.
         case 'cart_set':
             requireRole('penitip');
             return transaction(function () use ($data, $uid) {
@@ -274,11 +303,14 @@ function dispatch(string $action, array $data): mixed
                 query('INSERT INTO cart(user_id,product_id,quantity) VALUES(?,?,?) ON DUPLICATE KEY UPDATE quantity=VALUES(quantity)', [$uid,$id,$quantity]);
                 return [];
             });
+        // Creates orders and holds the buyer's funds in a transaction. The operation key prevents duplicate checkout on retry.
         case 'checkout':
             requireRole('penitip');
             return transaction(function () use ($data, $uid) {
+                // Lock the buyer before reading the cart or balance. This serializes concurrent purchases by the same buyer.
                 $buyer = one('SELECT * FROM users WHERE id=? FOR UPDATE', [$uid]);
                 $key = text($data, 'operation_key', 80);
+                // Use buyer ID and operation key together so retries can find only this buyer’s checkout.
                 $existing = one('SELECT id FROM checkouts WHERE buyer_id=? AND operation_key=?', [$uid,$key]);
                 if ($existing) {
                     return ['checkout_id' => (int)$existing['id']];
@@ -292,6 +324,7 @@ function dispatch(string $action, array $data): mixed
                     $product = one('SELECT trip_id FROM products WHERE id=?', [$item['product_id']]);
                     $tripIds[] = (int)$product['trip_id'];
                 }
+                // Take trip locks in a consistent order so concurrent buyers are less likely to deadlock.
                 sort($tripIds);
                 $trips = [];
                 foreach (array_unique($tripIds) as $id) {
@@ -300,6 +333,7 @@ function dispatch(string $action, array $data): mixed
                     if ((int)$trip['owner_id'] === $uid) {
                         fail('Tidak dapat membeli barang sendiri.');
                     }
+                    // Keep each locked trip row to find its seller when notifying them later.
                     $trips[$id] = $trip;
                 }
                 $groups = [];
@@ -311,9 +345,12 @@ function dispatch(string $action, array $data): mixed
                         fail('Stok ' . $product['name'] . ' tidak cukup. Perbarui keranjang.');
                     }
                     $product['quantity'] = $quantity;
+                    // Group checked items by trip because each trip owns a separate order and seller.
                     $groups[(int)$product['trip_id']][] = $product;
+                    // Compute the charge from the locked database price and requested quantity. Do not trust a client-supplied total.
                     $total += (int)$product['price'] * $quantity;
                 }
+                // Allow an exact balance match. Using <= would reject a buyer who has exactly enough.
                 if ((int)$buyer['balance'] < $total) {
                     fail('Saldo tidak cukup. Lakukan top-up terlebih dahulu.');
                 }
@@ -324,19 +361,25 @@ function dispatch(string $action, array $data): mixed
                     query('INSERT INTO orders(checkout_id,buyer_id,trip_id,total) VALUES(?,?,?,?)', [$checkoutId,$uid,$tripId,$subtotal]);
                     $orderId = (int)db()->lastInsertId();
                     foreach ($items as $item) {
+                        // Save what the buyer actually bought. Reading mutable product prices later would change order history.
                         query('INSERT INTO order_items(order_id,product_id,name,price,quantity) VALUES(?,?,?,?,?)', [$orderId,$item['id'],$item['name'],$item['price'],$item['quantity']]);
+                        // Reduce inventory while the product row is locked. Removing the lock can let concurrent purchases oversell.
                         query('UPDATE products SET stock=stock-? WHERE id=?', [$item['quantity'],$item['id']]);
                     }
                     notify((int)$trips[$tripId]['owner_id'], "Pesanan #$orderId telah dibayar.");
                 }
+                // Hold the buyer’s funds inside the same transaction as stock and order writes.
                 query('UPDATE users SET balance=balance-? WHERE id=?', [$total,$uid]);
                 query('INSERT INTO ledger(user_id,amount,description,operation_key) VALUES(?,?,?,?)', [$uid,-$total,'Pembayaran checkout #'.$checkoutId,'checkout:'.$checkoutId]);
+                // Clear just the checked-out buyer’s cart. Removing the filter would clear every buyer’s cart.
                 query('DELETE FROM cart WHERE user_id=?', [$uid]);
                 notify($uid, 'Checkout berhasil. Saldo ditahan hingga pesanan selesai.');
                 return ['checkout_id' => $checkoutId];
             });
+        // Returns the user’s balance and ledger.
         case 'wallet':
             return ['balance' => $user['balance'],'ledger' => query('SELECT * FROM ledger WHERE user_id=? ORDER BY id DESC LIMIT 100', [$uid])->fetchAll()];
+        // Adds simulated rupiah and records an idempotent ledger entry.
         case 'topup':
             return transaction(function () use ($data, $uid) {
                 one('SELECT id FROM users WHERE id=? FOR UPDATE', [$uid]);
@@ -353,6 +396,7 @@ function dispatch(string $action, array $data): mixed
                 query('INSERT INTO ledger(user_id,amount,description,operation_key) VALUES(?,?,?,?)', [$uid,$amount,'Top-up saldo',$key]);
                 return [];
             });
+        // Lists orders visible to the current buyer or seller.
         case 'orders':
             $seller = ($_SERVER['HTTP_X_ROLE'] ?? '') === 'jastiper';
             $rows = query('SELECT o.*,t.name AS trip_name,t.owner_id,u.name AS buyer_name,s.name AS seller_name,r.rating,r.comment FROM orders o JOIN trips t ON t.id=o.trip_id JOIN users u ON u.id=o.buyer_id JOIN users s ON s.id=t.owner_id LEFT JOIN reviews r ON r.order_id=o.id WHERE '.($seller ? 't.owner_id=?' : 'o.buyer_id=?').' ORDER BY o.id DESC', [$uid])->fetchAll();
@@ -360,6 +404,7 @@ function dispatch(string $action, array $data): mixed
                 $row['items'] = query('SELECT * FROM order_items WHERE order_id=?', [$row['id']])->fetchAll();
             }
             return $rows;
+        // Enforces the order sequence and releases funds only after buyer confirmation.
         case 'order_status':
             return transaction(function () use ($data, $uid) {
                 $id = integer($data, 'id');
@@ -404,6 +449,7 @@ function dispatch(string $action, array $data): mixed
                 notify($seller, "Pesanan #$id berstatus $next.");
                 return [];
             });
+        // Adds or updates feedback for an eligible purchase.
         case 'review':
             requireRole('penitip');
             return transaction(function () use ($data, $uid) {
@@ -418,6 +464,7 @@ function dispatch(string $action, array $data): mixed
                 query('INSERT INTO reviews(order_id,rating,comment) VALUES(?,?,?)', [$id,integer($data, 'rating', 1, 5),text($data, 'comment', 1000)]);
                 return [];
             });
+        // Validates trip ownership, GPS bounds and photo ownership before storing a point.
         case 'checkin':
             requireRole('jastiper');
             return transaction(function () use ($data, $uid) {
@@ -425,8 +472,11 @@ function dispatch(string $action, array $data): mixed
                 if ($trip['status'] !== 'live' || date('Y-m-d') < $trip['departure'] || date('Y-m-d') > $trip['return_date']) {
                     fail('Check-in hanya tersedia saat live trip pada tanggalnya.');
                 }
+                // Parse latitude as a float. The bounds check below rejects coordinates outside the geographic range.
                 $latitude = filter_var($data['latitude'] ?? null, FILTER_VALIDATE_FLOAT);
+                // Parse longitude separately. Swapping it with latitude would place the pin in the wrong location.
                 $longitude = filter_var($data['longitude'] ?? null, FILTER_VALIDATE_FLOAT);
+                // Read the device’s estimated error in meters. The map displays this estimate.
                 $accuracy = filter_var($data['accuracy'] ?? null, FILTER_VALIDATE_FLOAT);
                 if ($latitude === false || $longitude === false || $accuracy === false || !is_finite($latitude) || !is_finite($longitude) || !is_finite($accuracy) || abs($latitude) > 90 || abs($longitude) > 180 || $accuracy < 0) {
                     fail('Koordinat GPS tidak valid.');
@@ -435,8 +485,11 @@ function dispatch(string $action, array $data): mixed
                 query('INSERT INTO checkins(trip_id,latitude,longitude,accuracy,note,photo) VALUES(?,?,?,?,?,?)',[$trip['id'],$latitude,$longitude,$accuracy,text($data,'note',200),$photo]);
                 return [];
             });
+        // Validates and stores the image and returns its relative path.
         case 'upload': return ['path' => saveImage(text($data,'image',8000000),$uid)];
+        // Lists recent inbox entries for the current user.
         case 'inbox': return query('SELECT * FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 100',[$uid])->fetchAll();
+        // Marks the current user’s notifications as read.
         case 'read_inbox': query('UPDATE notifications SET is_read=1 WHERE user_id=?',[$uid]);
             return [];
         default: fail('Endpoint tidak ditemukan.',404);

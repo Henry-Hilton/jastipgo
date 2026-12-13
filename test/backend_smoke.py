@@ -17,12 +17,14 @@ import uuid
 import zlib
 
 
+# Makes JSON requests using the same action, token and role contract as Flutter.
 class Client:
     def __init__(self, url, role='penitip'):
         self.url = url
         self.role = role
         self.token = ''
 
+    # Checks both HTTP status and response body. Changing expected should match an intentional API change.
     def call(self, action, expected=200, **values):
         request = urllib.request.Request(
             self.url + ('/uploadimage.php' if action == 'upload' else '/api.php'),
@@ -47,6 +49,7 @@ class Client:
         return result['user']
 
 
+# Builds a tiny valid upload fixture without external dependencies.
 def png():
     def chunk(kind, data):
         return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
@@ -57,6 +60,7 @@ def png():
     return base64.b64encode(image).decode()
 
 
+# Exercises the shopping workflow and concurrency against a disposable database.
 def run(url, second_url):
     suffix = uuid.uuid4().hex
     seller = Client(url, 'jastiper')
@@ -132,6 +136,7 @@ def run(url, second_url):
     rival.call('cart_set', product_id=product, quantity=1)
     barrier = threading.Barrier(2)
 
+    # Attempts the same final unit from competing buyers. Only one checkout should succeed.
     def compete(client):
         barrier.wait()
         try:

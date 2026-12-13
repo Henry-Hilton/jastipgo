@@ -2,10 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Explains camera access to the user. iOS requires this key when the app uses the camera. -->
 	<key>NSCameraUsageDescription</key>
 	<string>Ambil foto barang dan selfie saat check-in trip.</string>
+	<!-- Explains why the app needs photo selection access. -->
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Pilih foto barang untuk katalog trip.</string>
+	<!-- Explains foreground location access. Changing the text changes the prompt shown to users. -->
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Simpan lokasi toko saat Anda melakukan check-in trip.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

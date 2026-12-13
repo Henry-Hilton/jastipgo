@@ -3,6 +3,8 @@
 Flutter jastip application for NRP 160423172, with a PHP 8.1+ / MySQL 8 or MariaDB backend.
 The interface uses Indonesian. A single account can switch between Penitip and Jastiper from the navigation drawer.
 
+The [18 December coding demo guide](DEMO.md) includes a 10-minute walkthrough, a hot-reload example, and notes on what changes to key parameters do.
+
 ## Project structure
 
 | Path | Contents |

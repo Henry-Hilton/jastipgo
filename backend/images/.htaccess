@@ -1,8 +1,12 @@
+# Disables listing and CGI execution under Apache's upload directory.
 Options -Indexes -ExecCGI
+# Denies requests for executable or active content extensions in the uploads directory.
 <FilesMatch "\.(php|phtml|phar|cgi|pl|html|svg)$">
     Require all denied
 </FilesMatch>
 <IfModule mod_headers.c>
+    # Asks the browser to honor the response content type.
     Header set X-Content-Type-Options nosniff
+    # Allows the Flutter web origin to load images from this host.
     Header set Access-Control-Allow-Origin "*"
 </IfModule>

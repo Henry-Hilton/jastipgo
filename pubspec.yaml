@@ -1,3 +1,4 @@
+# Names the Dart package. Changing it requires updating package imports.
 name: jastipgo
 description: "JasTipGo - aplikasi jastip dengan open trip, saldo, dan GPS check-in."
 # The following line prevents the package from being accidentally published to
@@ -16,9 +17,11 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
+# Sets the displayed app version and build number.
 version: 1.0.0+1
 
 environment:
+  # Sets the Dart language/toolchain constraint for dependency resolution.
   sdk: ^3.13.4
 
 # Dependencies specify other packages that your package needs in order to work.
@@ -29,14 +32,19 @@ environment:
 # versions available, run `flutter pub outdated`.
 dependencies:
   flutter:
+    # Sets the Dart language/toolchain constraint for dependency resolution.
     sdk: flutter
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   http: ^1.6.0
+  # Persists login and role across launches. Upgrades can affect storage or supported platforms.
   shared_preferences: ^2.5.6
+  # Provides platform camera and gallery APIs. Changing versions can change permission requirements.
   image_picker: ^1.2.4
+  # Provides foreground location and permission APIs. Removing it breaks GPS check-in.
   geolocator: ^14.1.2
+  # Renders check-in markers and map tiles. Version changes can require updating map options.
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
   intl: ^0.20.3
@@ -44,6 +52,7 @@ dependencies:
 
 dev_dependencies:
   flutter_test:
+    # Sets the Dart language/toolchain constraint for dependency resolution.
     sdk: flutter
 
   # The "flutter_lints" package below contains a set of recommended lints to

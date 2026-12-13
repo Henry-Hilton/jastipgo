@@ -12,6 +12,7 @@ import 'data.dart';
 import 'widgets.dart';
 import 'catalog.dart';
 
+// Shows trips from the API for the active role.
 class TripsScreen extends StatelessWidget {
   const TripsScreen({super.key, required this.session});
   final Session session;
@@ -85,6 +86,7 @@ class TripsScreen extends StatelessWidget {
   );
 }
 
+// Displays products, buyer requests and check-in history for one trip ID.
 class TripScreen extends StatefulWidget {
   const TripScreen({super.key, required this.session, required this.id});
   final Session session;
@@ -168,6 +170,7 @@ class _TripScreenState extends State<TripScreen> {
                             )) {
                               return;
                             }
+                            // Avoid updating or navigating from a screen that was closed while waiting for an async result.
                             if (!mounted || !context.mounted) return;
                             setState(() => _busy = true);
                             if (await perform(context, () async {
@@ -342,6 +345,7 @@ class _TripScreenState extends State<TripScreen> {
   );
 }
 
+// Creates or edits trip dates and destination. Existing values prefill the editor.
 class TripEditor extends StatefulWidget {
   const TripEditor({super.key, required this.session, this.trip});
   final Session session;
@@ -363,11 +367,14 @@ class _TripEditorState extends State<TripEditor> {
     text: widget.trip?.string('return_date'),
   );
   bool _busy = false;
+  // Opens the date picker for the controller supplied by the caller.
   Future<void> _pick(TextEditingController controller) async {
     final date = await showDatePicker(
       context: context,
       initialDate: DateTime.tryParse(controller.text) ?? DateTime.now(),
+      // Sets the earliest selectable date. This changes the picker only; the API still validates submitted dates.
       firstDate: DateTime(2020),
+      // Sets the latest selectable date. Raising it expands picker choices.
       lastDate: DateTime(2100),
     );
     if (date != null) controller.text = date.toIso8601String().substring(0, 10);
@@ -438,6 +445,7 @@ class _TripEditorState extends State<TripEditor> {
   );
 }
 
+// Lets the user pick a photo and uploads it to the PHP endpoint. Cancellation returns no path.
 Future<String?> pickAndUpload(
   BuildContext context,
   Session session, {
@@ -484,6 +492,7 @@ Future<String?> pickAndUpload(
     preferredCameraDevice: selfie ? CameraDevice.front : CameraDevice.rear,
     maxWidth: 1200,
     maxHeight: 1200,
+    // Sets JPEG quality to 80 where supported. Higher quality generally increases upload size.
     imageQuality: 80,
   );
   if (image == null) return null;
@@ -494,6 +503,7 @@ Future<String?> pickAndUpload(
   return result['path'] as String;
 }
 
+// Edits price, inventory, category IDs and product photo for a trip.
 class ProductEditor extends StatefulWidget {
   const ProductEditor({
     super.key,
@@ -529,6 +539,7 @@ class _ProductEditorState extends State<ProductEditor> {
       widget.product?.rows('categories').map((c) => c.number('id')).toSet() ??
       {};
   bool _busy = false;
+  // Uploads a product photo and updates the editor only after the API returns its path.
   Future<void> _upload() async {
     setState(() => _busy = true);
     await perform(context, () async {
@@ -666,6 +677,7 @@ class _ProductEditorState extends State<ProductEditor> {
   );
 }
 
+// Sends a buyer request associated with the selected trip.
 class RequestEditor extends StatefulWidget {
   const RequestEditor({super.key, required this.session, required this.tripId});
   final Session session;
@@ -724,6 +736,7 @@ class _RequestEditorState extends State<RequestEditor> {
   );
 }
 
+// Collects a selfie and device location for a seller check-in.
 class CheckinEditor extends StatefulWidget {
   const CheckinEditor({super.key, required this.session, required this.tripId});
   final Session session;
@@ -745,16 +758,20 @@ class _CheckinEditorState extends State<CheckinEditor> {
       if (!await Geolocator.isLocationServiceEnabled()) {
         throw const ApiException('Aktifkan layanan lokasi perangkat.');
       }
+      // Checks OS location permission before requesting a position.
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
+        // Prompts for permission if needed. The user can still refuse.
         permission = await Geolocator.requestPermission();
       }
+      // Stop before requesting GPS if access is blocked. Permanently denied permission requires OS settings.
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
         throw const ApiException(
           'Izin lokasi diperlukan. Aktifkan di pengaturan perangkat/browser.',
         );
       }
+      // Avoid updating or navigating from a screen that was closed while waiting for an async result.
       if (!mounted || !context.mounted) return;
       final photo = await pickAndUpload(context, widget.session, selfie: true);
       if (photo == null) {
@@ -762,7 +779,9 @@ class _CheckinEditorState extends State<CheckinEditor> {
       }
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
+          // Requests higher precision. Lower precision can be faster but reduces map accuracy.
           accuracy: LocationAccuracy.high,
+          // Limits how long to wait for a position. Shorter limits may fail indoors.
           timeLimit: Duration(seconds: 25),
         ),
       );
@@ -775,6 +794,7 @@ class _CheckinEditorState extends State<CheckinEditor> {
         'photo': photo,
         'latitude': position.latitude,
         'longitude': position.longitude,
+        // Send estimated GPS error alongside the coordinates for the history display.
         'accuracy': position.accuracy,
       });
     });
@@ -812,6 +832,7 @@ class _CheckinEditorState extends State<CheckinEditor> {
   );
 }
 
+// Displays saved trip check-ins on a map and in a list.
 class TrackingScreen extends StatefulWidget {
   const TrackingScreen({
     super.key,
@@ -834,9 +855,11 @@ class _TrackingScreenState extends State<TrackingScreen> {
   void initState() {
     super.initState();
     _refresh();
+    // Refreshes every 15 seconds. Shorter intervals add API traffic. Disposing the timer stops polling.
     _timer = Timer.periodic(const Duration(seconds: 15), (_) => _refresh());
   }
 
+  // Loads fresh check-ins and updates UI if the screen is still mounted.
   Future<void> _refresh() async {
     if (_loading) return;
     _loading = true;
@@ -915,6 +938,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                       mapController: _map,
                       options: MapOptions(
                         initialCenter: latest,
+                        // Starts farther out for an empty history and closer to an existing point. Higher numbers zoom farther in.
                         initialZoom: checkins.isEmpty ? 5 : 14,
                       ),
                       children: [

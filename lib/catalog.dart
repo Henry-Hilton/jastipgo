@@ -4,6 +4,7 @@ import 'data.dart';
 import 'widgets.dart';
 import 'trips.dart';
 
+// Shows the buyer catalog; filter values determine the criteria sent to PHP.
 class CatalogScreen extends StatefulWidget {
   const CatalogScreen({super.key, required this.session});
   final Session session;
@@ -17,6 +18,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   final _view = GlobalKey<DataViewState>();
   int? _category;
   bool _favorites = false;
+  // Fetches catalog data and category choices for the current filters.
   Future<Json> _load() async {
     final result = await Future.wait([
       widget.session.request('categories'),
@@ -131,6 +133,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   );
 }
 
+// Lays product cards out according to the available width.
 class ProductGrid extends StatelessWidget {
   const ProductGrid({
     super.key,
@@ -148,6 +151,7 @@ class ProductGrid extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       itemCount: products.length,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        // Uses two columns below 600 logical pixels and three otherwise. More columns make each card narrower.
         crossAxisCount: constraints.maxWidth < 600 ? 2 : 3,
         mainAxisExtent: 174 + MediaQuery.textScalerOf(context).scale(142),
         mainAxisSpacing: 12,
@@ -216,6 +220,7 @@ class ProductGrid extends StatelessWidget {
   );
 }
 
+// Shows one product by ID and allows favorites and cart changes.
 class ProductScreen extends StatefulWidget {
   const ProductScreen({super.key, required this.session, required this.id});
   final Session session;

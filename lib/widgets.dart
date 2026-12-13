@@ -47,6 +47,7 @@ Future<bool> confirm(
     ) ??
     false;
 
+// Centers the page and caps its width. A larger limit widens desktop layouts.
 class PageBody extends StatelessWidget {
   const PageBody({super.key, required this.children});
   final List<Widget> children;
@@ -63,6 +64,7 @@ class PageBody extends StatelessWidget {
   );
 }
 
+// Accepts a loader and renders its progress, result or error.
 class DataView extends StatefulWidget {
   const DataView({super.key, required this.load, required this.builder});
   final Future<dynamic> Function() load;
@@ -79,6 +81,7 @@ class DataViewState extends State<DataView> {
     _future = widget.load();
   }
 
+  // Starts a fresh request after a mutation or user retry.
   void reload() {
     if (mounted) setState(() => _future = widget.load());
   }
@@ -122,6 +125,7 @@ class DataViewState extends State<DataView> {
   );
 }
 
+// Displays a message when there are no rows to show.
 class EmptyState extends StatelessWidget {
   const EmptyState(this.text, {super.key, this.icon = Icons.travel_explore});
   final String text;
@@ -139,6 +143,7 @@ class EmptyState extends StatelessWidget {
   );
 }
 
+// Loads uploaded photos with a fallback for missing or failed images.
 class Photo extends StatelessWidget {
   const Photo(
     this.url, {
@@ -168,6 +173,7 @@ class Photo extends StatelessWidget {
   }
 }
 
+// Translates one status code for display without changing backend state.
 class StatusLabel extends StatelessWidget {
   const StatusLabel(this.status, {super.key});
   final String status;
@@ -178,6 +184,7 @@ class StatusLabel extends StatelessWidget {
   );
 }
 
+// Displays the submission button and handles its busy state.
 class SubmitButton extends StatelessWidget {
   const SubmitButton({
     super.key,
@@ -210,6 +217,7 @@ String? positiveNumber(String? value) => (int.tryParse(value ?? '') ?? 0) <= 0
     ? 'Masukkan angka lebih dari 0'
     : null;
 
+// Applies shared styling and validation to a form field.
 class Input extends StatelessWidget {
   const Input(
     this.controller,
@@ -238,6 +246,7 @@ class Input extends StatelessWidget {
         labelText: label,
         alignLabelWithHint: lines > 1,
       ),
+      // Uses the caller validator when supplied, otherwise requires text. Making a field optional here does not loosen server validation.
       validator: validator ?? requiredText,
     ),
   );

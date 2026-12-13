@@ -11,11 +11,13 @@ import 'package:jastipgo/data.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  // Verifies invalid auth fields are rejected before network requests.
   testWidgets('Login and registration validate before contacting server', (
     tester,
   ) async {
     var calls = 0;
     final session = Session(
+      // Stubs the API here so the widget test can run offline and inspect requests.
       client: MockClient((request) async {
         calls++;
         return http.Response('{}', 500);
@@ -38,6 +40,7 @@ void main() {
     'Session persists identity and role, restores auto-login, clears on 401',
     () async {
       final session = Session(
+        // Stubs the API here so the widget test can run offline and inspect requests.
         client: MockClient((request) async {
           final data = jsonDecode(request.body);
           if (data['action'] == 'login') {
@@ -81,6 +84,7 @@ void main() {
     },
   );
 
+  // Verifies the product grid can render backend-shaped data on a narrow screen.
   testWidgets('Catalog displays data and survives narrow screens', (
     tester,
   ) async {
@@ -89,6 +93,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final session = Session(
+      // Stubs the API here so the widget test can run offline and inspect requests.
       client: MockClient((request) async {
         final action = jsonDecode(request.body)['action'];
         final data = action == 'categories'

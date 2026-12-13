@@ -4,6 +4,7 @@ import 'data.dart';
 import 'widgets.dart';
 import 'trips.dart';
 
+// Shows the buyer cart and starts checkout.
 class CartScreen extends StatefulWidget {
   const CartScreen({super.key, required this.session});
   final Session session;
@@ -13,7 +14,9 @@ class CartScreen extends StatefulWidget {
 
 class _CartScreenState extends State<CartScreen> {
   bool _busy = false;
+  // Keeps one retry key for checkout; changing it on every tap can turn a retry into a new operation.
   String _checkoutKey = operationKey();
+  // Sends a new quantity to the backend. Zero removes the item; stock checks still run server-side.
   Future<void> _quantity(Json item, int quantity, VoidCallback reload) async {
     setState(() => _busy = true);
     if (await perform(context, () async {
@@ -154,6 +157,7 @@ class _CartScreenState extends State<CartScreen> {
   );
 }
 
+// Shows balance and ledger entries and accepts simulated top-ups.
 class WalletScreen extends StatefulWidget {
   const WalletScreen({super.key, required this.session});
   final Session session;
@@ -164,6 +168,7 @@ class WalletScreen extends StatefulWidget {
 class _WalletScreenState extends State<WalletScreen> {
   final _amount = TextEditingController();
   final _form = GlobalKey<FormState>();
+  // Keeps the same top-up key during retries so the backend can avoid duplicate credits.
   String _key = operationKey();
   bool _busy = false;
   @override
@@ -264,6 +269,7 @@ class _WalletScreenState extends State<WalletScreen> {
   );
 }
 
+// Shows orders for the current role and exposes the next allowed action.
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key, required this.session});
   final Session session;
@@ -436,6 +442,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   );
 }
 
+// Sends a rating and comment for a completed purchase. The server validates order and product eligibility.
 class ReviewEditor extends StatefulWidget {
   const ReviewEditor({super.key, required this.session, required this.orderId});
   final Session session;

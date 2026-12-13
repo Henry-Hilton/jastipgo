@@ -1,11 +1,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Allows release APK requests to the PHP API. Removing this prevents network access. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Declares precise location access for GPS check-ins. Android still prompts the user at runtime. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Declares approximate location for users who decline precise access. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Sets the installed app name and icon. Asset names must exist in Android resources. -->
     <application
         android:label="JasTipGo"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Registers the Flutter host activity. Changing its class name requires updating MainActivity. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
