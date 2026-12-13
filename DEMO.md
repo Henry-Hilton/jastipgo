@@ -1,5 +1,7 @@
 # JasTipGo coding demo · 18 December 2026
 
+Open the [line-by-line reference](LINE_GUIDE/README.md) to look up any individual project file, including platform configuration and test fixtures.
+
 Start signed in as a demo buyer. Have a second account ready as a seller, with an active trip and a product. The live backend is `https://ubaya.fun/flutter/160423172`. Top-up in this assignment is simulated.
 
 | Time | Show | Explain |

@@ -5,6 +5,8 @@ The interface uses Indonesian. A single account can switch between Penitip and J
 
 The [18 December coding demo guide](DEMO.md) includes a 10-minute walkthrough, a hot-reload example, and notes on what changes to key parameters do.
 
+The [line-by-line reference](LINE_GUIDE/README.md) lists each project file individually and includes numbered annotations for its text source.
+
 ## Project structure
 
 | Path | Contents |
