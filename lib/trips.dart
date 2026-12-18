@@ -2292,47 +2292,27 @@ class _TrackingScreenState extends State<TrackingScreen> {
                           // setting.
                           userAgentPackageName: 'id.ac.ubaya.jastipgo',
                         ),
-                        // Calls or declares PolylineLayer with the shown arguments. Different
-                        // inputs can change its result, selection or side effects.
-                        PolylineLayer(
-                          // Passes or defines polylines with [. The receiving widget, build tool
-                          // or configuration reader uses that setting.
-                          polylines: [
-                            // Calls or declares Polyline with the shown arguments. Different
-                            // inputs can change its result, selection or side effects.
-                            Polyline(
-                              // Passes or defines points with checkins.reversed. The receiving
-                              // widget, build tool or configuration reader uses that setting.
-                              points: checkins.reversed
-                                  // Calls or declares .map with the shown arguments. Different
-                                  // inputs can change its result, selection or side effects.
-                                  .map(
-                                    // Continues the surrounding declaration or expression near
-                                    // .map(. This value or token is interpreted with the adjacent
-                                    // lines.
-                                    (p) => LatLng(
-                                      // Calls or declares p.decimal with the shown arguments.
-                                      // Different inputs can change its result, selection or side
-                                      // effects.
-                                      p.decimal('latitude'),
-                                      // Calls or declares p.decimal with the shown arguments.
-                                      // Different inputs can change its result, selection or side
-                                      // effects.
-                                      p.decimal('longitude'),
-                                    ),
-                                  )
-                                  // Calls or declares .toList with the shown arguments. Different
-                                  // inputs can change its result, selection or side effects.
-                                  .toList(),
-                              // color sets the foreground or fill color for this element; choose
-                              // enough contrast.
-                              color: teal,
-                              // Passes or defines strokeWidth with 4. The receiving widget, build
-                              // tool or configuration reader uses that setting.
-                              strokeWidth: 4,
-                            ),
-                          ],
-                        ),
+                        // A route needs two points. flutter_map cannot compute
+                        // bounds for an empty polyline, and one point uses a pin.
+                        if (checkins.length >= 2)
+                          PolylineLayer(
+                            polylines: [
+                              Polyline(
+                                // The API returns newest first. Reverse it to
+                                // connect the points in chronological order.
+                                points: checkins.reversed
+                                    .map(
+                                      (point) => LatLng(
+                                        point.decimal('latitude'),
+                                        point.decimal('longitude'),
+                                      ),
+                                    )
+                                    .toList(),
+                                color: teal,
+                                strokeWidth: 4,
+                              ),
+                            ],
+                          ),
                         // Calls or declares MarkerLayer with the shown arguments. Different
                         // inputs can change its result, selection or side effects.
                         MarkerLayer(
